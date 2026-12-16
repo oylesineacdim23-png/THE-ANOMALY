@@ -44,6 +44,29 @@ jobs:
           unzip -q THE_ANOMALY_Chapter1_FIXED.zip -d source
           test -f source/THE_ANOMALY/settings.gradle
 
+      - name: Fix libGDX Android native libraries
+        working-directory: source/THE_ANOMALY
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/build.gradle")
+          s = p.read_text()
+          s = s.replace('dependencies {', 'configurations { natives }\n\ndependencies {', 1)
+          s = s.replace('implementation "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"', 'natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"')
+          s = s.replace('implementation "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"', 'natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"')
+          s = s.replace('assets.srcDirs = ["src/main/assets"]', 'assets.srcDirs = ["src/main/assets"]\n            jniLibs.srcDirs += ["$buildDir/native-libs/lib"]')
+          s += '''
+          
+          tasks.register("copyGdxNatives", Copy) {
+              from { configurations.natives.collect { zipTree(it) } }
+              into "$buildDir/native-libs"
+              include "lib/**"
+          }
+          tasks.named("preBuild").configure { dependsOn("copyGdxNatives") }
+          '''
+          p.write_text(s)
+          PY
+
       - name: Build debug APK
         working-directory: source/THE_ANOMALY
         env:

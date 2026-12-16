@@ -3,7 +3,8 @@ plugins {
 }
 
 configurations {
-    natives
+    nativesArm64
+    nativesArmv7
 }
 
 android {
@@ -14,8 +15,8 @@ android {
         applicationId "com.carter.anomaly"
         minSdk 23
         targetSdk 28
-        versionCode 2
-        versionName "0.2.0"
+        versionCode 3
+        versionName "0.3.0"
     }
 
     compileOptions {
@@ -40,20 +41,22 @@ android {
 dependencies {
     implementation project(":core")
     implementation "com.badlogicgames.gdx:gdx-backend-android:${gdxVersion}"
-    natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"
-    natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"
+    nativesArm64 "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"
+    nativesArmv7 "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"
 }
 
-tasks.register("copyAndroidNatives", Copy) {
-    from { configurations.natives.collect { zipTree(it) } }
+tasks.register("copyArm64Natives", Copy) {
+    from { configurations.nativesArm64.collect { zipTree(it) } }
     include "**/*.so"
-    eachFile {
-        path = path.replaceFirst("^lib/", "")
-    }
-    includeEmptyDirs = false
-    into "src/main/jniLibs"
+    into "src/main/jniLibs/arm64-v8a"
+}
+
+tasks.register("copyArmv7Natives", Copy) {
+    from { configurations.nativesArmv7.collect { zipTree(it) } }
+    include "**/*.so"
+    into "src/main/jniLibs/armeabi-v7a"
 }
 
 tasks.named("preBuild").configure {
-    dependsOn "copyAndroidNatives"
+    dependsOn "copyArm64Natives", "copyArmv7Natives"
 }

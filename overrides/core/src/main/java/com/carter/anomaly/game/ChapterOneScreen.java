@@ -13,7 +13,7 @@ import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.VertexAttributes;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
-import com.badlogic.gdx.graphics.g3d.utils.ModelBatch;
+import com.badlogic.gdx.graphics.g3d.ModelBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import java.util.ArrayList;
@@ -56,11 +56,11 @@ public class ChapterOneScreen extends ScreenAdapter {
         environment=new Environment();
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight,.72f,.68f,.52f,1));
         environment.add(new DirectionalLight().set(.45f,.42f,.32f,-.4f,-1f,-.25f));
-        floorModel=builder.createBox(2,0.12f,2,new Material(ColorAttribute.createDiffuse(.58f,.53f,.34f)), VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
-        wallModel=builder.createBox(2.2f,2.8f,.18f,new Material(ColorAttribute.createDiffuse(.72f,.67f,.42f)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
-        monsterModel=builder.createCapsule(.42f,2.15f,12,new Material(ColorAttribute.createDiffuse(.045f,.035f,.045f)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
-        foodModel=builder.createBox(.42f,.25f,.42f,new Material(ColorAttribute.createDiffuse(.25f,.8f,.28f)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
-        anomalyModel=builder.createBox(.9f,.9f,.12f,new Material(ColorAttribute.createDiffuse(.2f,.12f,.1f)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        floorModel=builder.createBox(2,0.12f,2,new Material(ColorAttribute.createDiffuse(new Color(.58f,.53f,.34f,1f))), VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        wallModel=builder.createBox(2.2f,2.8f,.18f,new Material(ColorAttribute.createDiffuse(new Color(.72f,.67f,.42f,1f))),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        monsterModel=builder.createCapsule(.42f,2.15f,12,new Material(ColorAttribute.createDiffuse(new Color(.045f,.035f,.045f,1f))),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        foodModel=builder.createBox(.42f,.25f,.42f,new Material(ColorAttribute.createDiffuse(new Color(.25f,.8f,.28f,1f))),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        anomalyModel=builder.createBox(.9f,.9f,.12f,new Material(ColorAttribute.createDiffuse(new Color(.2f,.12f,.1f,1f))),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
         buildMaze();
         monster=new ModelInstance(monsterModel); monster.transform.setToTranslation(monsterPos.x,1.05f,monsterPos.z);
         hud=new SpriteBatch(); shapes=new ShapeRenderer(); font=new BitmapFont();
@@ -107,7 +107,7 @@ public class ChapterOneScreen extends ScreenAdapter {
         for(Item it:items) if(it.anomaly&&!it.found){
             Vector3 to=new Vector3(it.pos).sub(camera.position);
             float d=to.len();
-            if(d<11 && dir.dot(to.nor())>.94f){it.found=true;it.model.transform.setToScaling(0);photos++;hit=true;break;}
+            if(d<11 && dir.dot(to.nor())>.94f){it.found=true;it.model.transform.setToScaling(new Vector3(0,0,0));photos++;hit=true;break;}
         }
         if(hit) notice="ANOMALI FOTOGRAFLANDI  "+photos+"/10";
         else notice="FOTOGRAF CEKILDI - SES CANAVARI CEKTI";

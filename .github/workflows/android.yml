@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'THE_ANOMALY_Chapter1_FIXED.zip'
+      - 'android-build.gradle'
+      - 'app-icon.xml'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -38,34 +40,16 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Extract project
+      - name: Extract project and apply Android fixes
         run: |
           mkdir -p source
           unzip -q THE_ANOMALY_Chapter1_FIXED.zip -d source
           test -f source/THE_ANOMALY/settings.gradle
-
-      - name: Fix libGDX Android native libraries
-        working-directory: source/THE_ANOMALY
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/build.gradle")
-          s = p.read_text()
-          s = s.replace('dependencies {', 'configurations { natives }\n\ndependencies {', 1)
-          s = s.replace('implementation "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"', 'natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"')
-          s = s.replace('implementation "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"', 'natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"')
-          s = s.replace('assets.srcDirs = ["src/main/assets"]', 'assets.srcDirs = ["src/main/assets"]\n            jniLibs.srcDirs += ["$buildDir/native-libs/lib"]')
-          s += '''
-          
-          tasks.register("copyGdxNatives", Copy) {
-              from { configurations.natives.collect { zipTree(it) } }
-              into "$buildDir/native-libs"
-              include "lib/**"
-          }
-          tasks.named("preBuild").configure { dependsOn("copyGdxNatives") }
-          '''
-          p.write_text(s)
-          PY
+          cp android-build.gradle source/THE_ANOMALY/android/build.gradle
+          sed -i 's/8.7.3/8.9.1/g' source/THE_ANOMALY/build.gradle
+          mkdir -p source/THE_ANOMALY/android/src/main/res/drawable
+          cp app-icon.xml source/THE_ANOMALY/android/src/main/res/drawable/app_icon.xml
+          sed -i 's/<application/<application android:icon="@drawable\/app_icon"/' source/THE_ANOMALY/android/src/main/AndroidManifest.xml
 
       - name: Build debug APK
         working-directory: source/THE_ANOMALY
@@ -73,6 +57,17 @@ jobs:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK contains Android native libraries
+        working-directory: source/THE_ANOMALY
+        run: |
+          APK="android/build/outputs/apk/debug/android-debug.apk"
+          if [ ! -f "$APK" ]; then
+            APK="$(find android/build/outputs/apk/debug -name '*.apk' | head -n 1)"
+          fi
+          test -n "$APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libgdx.so'
+          echo "APK native libraries verified: $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -115,7 +115,7 @@ public class ChapterOneScreen extends ScreenAdapter {
     }
     private void eatFood(){
         for(Item it:items) if(it.food&&!it.found && camera.position.dst(it.pos)<2.2f){
-            it.found=true; it.model.transform.setToScaling(0); stamina=Math.min(100,stamina+35);
+            it.found=true; it.model.transform.setToScaling(new Vector3(0,0,0)); stamina=Math.min(100,stamina+35);
             notice="YEMEK YENDI - KOSU ENERJISI ARTTI"; noticeTimer=2.2f; return;
         }
         notice="YAKINDA YIYECEK YOK"; noticeTimer=1.5f;

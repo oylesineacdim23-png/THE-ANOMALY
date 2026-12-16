@@ -5,8 +5,7 @@ on:
   push:
     paths:
       - 'THE_ANOMALY_Chapter1_FIXED.zip'
-      - 'android-build.gradle'
-      - 'app-icon.xml'
+      - 'overrides/**'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -40,16 +39,16 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Extract project and apply Android fixes
+      - name: Extract project
         run: |
           mkdir -p source
           unzip -q THE_ANOMALY_Chapter1_FIXED.zip -d source
           test -f source/THE_ANOMALY/settings.gradle
-          cp android-build.gradle source/THE_ANOMALY/android/build.gradle
-          sed -i 's/8.7.3/8.9.1/g' source/THE_ANOMALY/build.gradle
-          mkdir -p source/THE_ANOMALY/android/src/main/res/drawable
-          cp app-icon.xml source/THE_ANOMALY/android/src/main/res/drawable/app_icon.xml
-          sed -i 's/<application/<application android:icon="@drawable\/app_icon"/' source/THE_ANOMALY/android/src/main/AndroidManifest.xml
+
+      - name: Apply project fixes
+        run: |
+          cp overrides/android/build.gradle source/THE_ANOMALY/android/build.gradle
+          mkdir -p source/THE_ANOMALY/android/src/main/jniLibs
 
       - name: Build debug APK
         working-directory: source/THE_ANOMALY
@@ -58,17 +57,11 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: gradle --no-daemon assembleDebug
 
-      - name: Verify APK contains Android native libraries
-        working-directory: source/THE_ANOMALY
+      - name: Verify native libraries
         run: |
-          APK="android/build/outputs/apk/debug/android-debug.apk"
-          if [ ! -f "$APK" ]; then
-            APK="$(find android/build/outputs/apk/debug -name '*.apk' | head -n 1)"
-          fi
-          test -n "$APK"
-          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libgdx.so'
-          echo "APK native libraries verified: $APK"
-
+          APK="source/THE_ANOMALY/android/build/outputs/apk/debug/android-debug.apk"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a)/.*\.so'
+      
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

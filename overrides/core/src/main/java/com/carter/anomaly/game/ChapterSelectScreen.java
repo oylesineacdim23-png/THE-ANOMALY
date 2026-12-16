@@ -10,12 +10,15 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.Color;
 
 public class ChapterSelectScreen extends ScreenAdapter {
+    private final TheAnomalyGame game;
     private SpriteBatch batch;
     private ShapeRenderer shapes;
     private BitmapFont font;
     private float w, h;
     private String message = "BOLUM SEC";
     private float messageTime = 0;
+
+    public ChapterSelectScreen(TheAnomalyGame game) { this.game = game; }
 
     @Override public void show() {
         w = Gdx.graphics.getWidth(); h = Gdx.graphics.getHeight();
@@ -31,15 +34,8 @@ public class ChapterSelectScreen extends ScreenAdapter {
                 for (int i = 0; i < 10; i++) {
                     float cy = top - i * row;
                     if (sy > cy - row * .38f && sy < cy + row * .38f) {
-                        if (i == 0) {
-                            disposeUi();
-                            Gdx.input.setInputProcessor(null);
-                            Gdx.app.postRunnable(() -> Gdx.app.getApplicationListener());
-                            ((TheAnomalyGame)Gdx.app.getApplicationListener()).startChapterOne();
-                        } else {
-                            message = "CHAPTER " + (i + 1) + " - YAKINDA GELECEK";
-                            messageTime = 2.4f;
-                        }
+                        if (i == 0) game.startChapterOne();
+                        else { message = "CHAPTER " + (i + 1) + " - YAKINDA GELECEK"; messageTime = 2.4f; }
                         return true;
                     }
                 }
@@ -72,6 +68,5 @@ public class ChapterSelectScreen extends ScreenAdapter {
         if(messageTime>0){messageTime-=delta;font.setColor(Color.WHITE);font.draw(batch,message,w*.32f,h*.08f);}
         batch.end();
     }
-    private void disposeUi(){ if(batch!=null)batch.dispose(); if(shapes!=null)shapes.dispose(); if(font!=null)font.dispose(); }
-    @Override public void dispose(){disposeUi();}
+    @Override public void dispose(){ if(batch!=null)batch.dispose(); if(shapes!=null)shapes.dispose(); if(font!=null)font.dispose(); }
 }

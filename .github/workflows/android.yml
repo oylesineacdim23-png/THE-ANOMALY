@@ -37,24 +37,25 @@ jobs:
           mkdir -p source
           unzip -q THE_ANOMALY_Chapter1_FIXED.zip -d source
           test -f source/THE_ANOMALY/settings.gradle
-      - name: Apply project fixes and icon
+      - name: Apply Android fixes and app icon
         run: |
           cp overrides/android/build.gradle source/THE_ANOMALY/android/build.gradle
           cp overrides/android/src/main/AndroidManifest.xml source/THE_ANOMALY/android/src/main/AndroidManifest.xml
           mkdir -p source/THE_ANOMALY/android/src/main/res/drawable
           cp overrides/android/src/main/res/drawable/ic_launcher_foreground.xml source/THE_ANOMALY/android/src/main/res/drawable/ic_launcher_foreground.xml
-          mkdir -p source/THE_ANOMALY/android/src/main/jniLibs
-      - name: Build debug APK
+      - name: Build debug APK and package native libraries
         working-directory: source/THE_ANOMALY
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-        run: gradle --no-daemon assembleDebug
-      - name: Verify APK native libraries
+        run: gradle --no-daemon --stacktrace --rerun-tasks assembleDebug
+      - name: Verify APK contains Android native libraries
         run: |
           APK="source/THE_ANOMALY/android/build/outputs/apk/debug/android-debug.apk"
+          test -f "$APK"
           unzip -l "$APK" | tee apk-files.txt
-          grep -E 'lib/(arm64-v8a|armeabi-v7a)/.*\.so' apk-files.txt
+          grep -q 'lib/arm64-v8a/libgdx.so' apk-files.txt
+          grep -q 'lib/armeabi-v7a/libgdx.so' apk-files.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

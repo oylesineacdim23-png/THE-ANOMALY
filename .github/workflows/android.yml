@@ -40,6 +40,8 @@ jobs:
       - name: Apply Android fixes and app icon
         run: |
           cp overrides/android/build.gradle source/THE_ANOMALY/android/build.gradle
+          cp overrides/core/src/main/java/com/carter/anomaly/game/ChapterSelectScreen.java source/THE_ANOMALY/core/src/main/java/com/carter/anomaly/game/ChapterSelectScreen.java
+          cp overrides/core/src/main/java/com/carter/anomaly/game/TheAnomalyGame.java source/THE_ANOMALY/core/src/main/java/com/carter/anomaly/game/TheAnomalyGame.java
           cp overrides/android/src/main/AndroidManifest.xml source/THE_ANOMALY/android/src/main/AndroidManifest.xml
           mkdir -p source/THE_ANOMALY/android/src/main/res/drawable
           cp overrides/android/src/main/res/drawable/ic_launcher_foreground.xml source/THE_ANOMALY/android/src/main/res/drawable/ic_launcher_foreground.xml

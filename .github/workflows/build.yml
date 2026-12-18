@@ -26,22 +26,13 @@ jobs:
           java-version: 17
 
       - name: Android SDK kur
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          cmdline-tools-version: 12266719
-
-      - name: Android lisanslarını kabul et
-        shell: bash
-        run: |
-          yes | sdkmanager --licenses || true
-
-      - name: Android SDK paketlerini kur
-        shell: bash
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+          accept-android-sdk-licenses: "yes"
 
       - name: pnpm etkinleştir
         shell: bash
@@ -50,7 +41,7 @@ jobs:
           corepack prepare pnpm@10.18.0 --activate
           pnpm --version
 
-      - name: ZIP veya proje klasörünü bul
+      - name: Proje klasörünü bul
         shell: bash
         run: |
           set -e
@@ -64,10 +55,8 @@ jobs:
             | head -n 1 || true)
 
           if [ -n "$ZIP_FILE" ]; then
-            echo "ZIP açılıyor: $ZIP_FILE"
             unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
           else
-            echo "ZIP bulunamadı."
             cp -R "$GITHUB_WORKSPACE/." "$GITHUB_WORKSPACE/project/"
           fi
 
@@ -78,17 +67,16 @@ jobs:
             | head -n 1)
 
           if [ -z "$PACKAGE_JSON" ]; then
-            echo "HATA: package.json bulunamadı."
+            echo "package.json bulunamadı."
             exit 1
           fi
 
           PROJECT_ROOT=$(dirname "$PACKAGE_JSON")
-
-          echo "Proje kökü: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
-      - name: Web bağımlılıklarını yükle
+      - name: Bağımlılıkları yükle
         working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
         run: |
           if [ -f pnpm-lock.yaml ]; then
             pnpm install --frozen-lockfile
@@ -98,6 +86,7 @@ jobs:
 
       - name: Web oyununu build et
         working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
         run: |
           pnpm typecheck
           pnpm build
@@ -105,12 +94,14 @@ jobs:
 
       - name: Capacitor kur
         working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
         run: |
           pnpm add @capacitor/core @capacitor/android
           pnpm add -D @capacitor/cli
 
       - name: Android projesini oluştur
         working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
         run: |
           if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
             npx cap init \
@@ -127,37 +118,14 @@ jobs:
           npx cap copy android
           npx cap sync android
 
-      - name: Yatay ekran ayarla
-        working-directory: ${{ env.PROJECT_ROOT }}
-        shell: bash
-        run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("android/app/src/main/AndroidManifest.xml")
-
-          if path.exists():
-              text = path.read_text()
-
-              if "android:screenOrientation=" not in text:
-                  text = text.replace(
-                      "<activity",
-                      '<activity android:screenOrientation="landscape"',
-                      1
-                  )
-
-              path.write_text(text)
-          PY
-
       - name: APK oluştur
         working-directory: ${{ env.PROJECT_ROOT }}/android
+        shell: bash
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: APK yükle
+      - name: APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
           name: sehir-surusu-dogan-apk

@@ -18,7 +18,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: pnpm
+
+      - name: pnpm etkinleştir
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.18.0 --activate
+          pnpm --version
 
       - name: Java 17 kur
         uses: actions/setup-java@v4
@@ -72,14 +78,6 @@ jobs:
 
           echo "Proje kökü: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
-
-          test -f "$PROJECT_ROOT/package.json"
-
-      - name: pnpm etkinleştir
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.18.0 --activate
-          pnpm --version
 
       - name: Web projesi bağımlılıklarını yükle
         working-directory: ${{ env.PROJECT_ROOT }}
@@ -138,7 +136,7 @@ jobs:
 
           if "android:screenOrientation=" not in text:
               text = text.replace(
-                  '<activity',
+                  "<activity",
                   '<activity android:screenOrientation="landscape"',
                   1
               )

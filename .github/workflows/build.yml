@@ -25,14 +25,34 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Android SDK kur
+      - name: Android SDK araçlarını kur
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: ""
           accept-android-sdk-licenses: true
+
+      - name: Gerekli Android paketlerini kur
+        shell: bash
+        run: |
+          set -e
+
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -f "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          fi
+
+          if [ -z "$SDKMANAGER" ] || [ ! -f "$SDKMANAGER" ]; then
+            echo "sdkmanager bulunamadı."
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: pnpm etkinleştir
         shell: bash
@@ -58,7 +78,7 @@ jobs:
             echo "ZIP açılıyor: $ZIP_FILE"
             unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
           else
-            echo "ZIP bulunamadı, mevcut proje kullanılacak."
+            echo "ZIP bulunamadı."
             cp -R "$GITHUB_WORKSPACE/." "$GITHUB_WORKSPACE/project/"
           fi
 
@@ -74,7 +94,6 @@ jobs:
           fi
 
           PROJECT_ROOT=$(dirname "$PACKAGE_JSON")
-          echo "Proje kökü: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
       - name: Bağımlılıkları yükle

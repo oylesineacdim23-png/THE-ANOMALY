@@ -19,13 +19,6 @@ jobs:
         with:
           node-version: 20
 
-      - name: pnpm etkinleştir
-        shell: bash
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.18.0 --activate
-          pnpm --version
-
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
@@ -34,15 +27,30 @@ jobs:
 
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
 
-      - name: Android SDK paketlerini kur
+      - name: Android lisanslarını kabul et
+        shell: bash
         run: |
-          sdkmanager "platform-tools"
-          sdkmanager "platforms;android-35"
-          sdkmanager "build-tools;35.0.0"
           yes | sdkmanager --licenses || true
 
-      - name: Proje klasörünü veya ZIP dosyasını hazırla
+      - name: Android SDK paketlerini kur
+        shell: bash
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: pnpm etkinleştir
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.18.0 --activate
+          pnpm --version
+
+      - name: ZIP veya proje klasörünü bul
         shell: bash
         run: |
           set -e
@@ -59,7 +67,7 @@ jobs:
             echo "ZIP açılıyor: $ZIP_FILE"
             unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
           else
-            echo "ZIP bulunamadı, mevcut repository kullanılacak."
+            echo "ZIP bulunamadı."
             cp -R "$GITHUB_WORKSPACE/." "$GITHUB_WORKSPACE/project/"
           fi
 
@@ -79,7 +87,7 @@ jobs:
           echo "Proje kökü: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
-      - name: Web projesi bağımlılıklarını yükle
+      - name: Web bağımlılıklarını yükle
         working-directory: ${{ env.PROJECT_ROOT }}
         run: |
           if [ -f pnpm-lock.yaml ]; then
@@ -93,23 +101,21 @@ jobs:
         run: |
           pnpm typecheck
           pnpm build
+          test -d dist
 
-          if [ ! -d "dist" ]; then
-            echo "HATA: dist klasörü oluşturulamadı."
-            exit 1
-          fi
-
-      - name: Capacitor paketlerini kur
+      - name: Capacitor kur
         working-directory: ${{ env.PROJECT_ROOT }}
         run: |
           pnpm add @capacitor/core @capacitor/android
           pnpm add -D @capacitor/cli
 
-      - name: Capacitor Android projesini hazırla
+      - name: Android projesini oluştur
         working-directory: ${{ env.PROJECT_ROOT }}
         run: |
           if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
-            npx cap init "Şehir Sürüşü Doğan" "com.sehirsurus.dogan" \
+            npx cap init \
+              "Şehir Sürüşü Doğan" \
+              "com.sehirsurus.dogan" \
               --web-dir dist \
               --npm-client pnpm
           fi
@@ -121,37 +127,37 @@ jobs:
           npx cap copy android
           npx cap sync android
 
-      - name: Yatay ekran ve tam ekran ayarla
+      - name: Yatay ekran ayarla
         working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
 
-          if [ -f "$MANIFEST" ]; then
-            python3 - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
 
           path = Path("android/app/src/main/AndroidManifest.xml")
-          text = path.read_text()
 
-          if "android:screenOrientation=" not in text:
-              text = text.replace(
-                  "<activity",
-                  '<activity android:screenOrientation="landscape"',
-                  1
-              )
+          if path.exists():
+              text = path.read_text()
 
-          path.write_text(text)
+              if "android:screenOrientation=" not in text:
+                  text = text.replace(
+                      "<activity",
+                      '<activity android:screenOrientation="landscape"',
+                      1
+                  )
+
+              path.write_text(text)
           PY
-          fi
 
-      - name: Debug APK oluştur
+      - name: APK oluştur
         working-directory: ${{ env.PROJECT_ROOT }}/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
-      - name: APK dosyasını yükle
+      - name: APK yükle
         uses: actions/upload-artifact@v4
         with:
           name: sehir-surusu-dogan-apk

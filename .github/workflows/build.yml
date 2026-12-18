@@ -23,7 +23,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
 
       - name: Android SDK kur
         uses: android-actions/setup-android@v4
@@ -32,7 +32,7 @@ jobs:
             platform-tools
             platforms;android-35
             build-tools;35.0.0
-          accept-android-sdk-licenses: "yes"
+          accept-android-sdk-licenses: true
 
       - name: pnpm etkinleştir
         shell: bash
@@ -55,8 +55,10 @@ jobs:
             | head -n 1 || true)
 
           if [ -n "$ZIP_FILE" ]; then
+            echo "ZIP açılıyor: $ZIP_FILE"
             unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
           else
+            echo "ZIP bulunamadı, mevcut proje kullanılacak."
             cp -R "$GITHUB_WORKSPACE/." "$GITHUB_WORKSPACE/project/"
           fi
 
@@ -67,11 +69,12 @@ jobs:
             | head -n 1)
 
           if [ -z "$PACKAGE_JSON" ]; then
-            echo "package.json bulunamadı."
+            echo "HATA: package.json bulunamadı."
             exit 1
           fi
 
           PROJECT_ROOT=$(dirname "$PACKAGE_JSON")
+          echo "Proje kökü: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
       - name: Bağımlılıkları yükle

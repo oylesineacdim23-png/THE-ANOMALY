@@ -1,82 +1,24 @@
-name: Build APK
+name: Android APK Build
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: GitHub deposunu indir
+      - name: GitHub reposunu indir
         uses: actions/checkout@v4
-
-      - name: Proje klasörünü veya ZIP dosyasını otomatik bul
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          PROJECT_DIR=""
-
-          # Önce depoda zaten açılmış bir Capacitor projesi var mı bak.
-          while IFS= read -r -d '' file; do
-            dir="$(dirname "$file")"
-            if [ -d "$dir/www" ]; then
-              PROJECT_DIR="$dir"
-              break
-            fi
-          done < <(
-            find "$GITHUB_WORKSPACE" \
-              -type d \( -name .git -o -name node_modules \) -prune -o \
-              -type f -name package.json -print0
-          )
-
-          # Açık proje bulunamadıysa, adı ne olursa olsun ZIP dosyalarını tara.
-          if [ -z "$PROJECT_DIR" ]; then
-            mapfile -d '' ZIP_FILES < <(
-              find "$GITHUB_WORKSPACE" \
-                -type d \( -name .git -o -name node_modules \) -prune -o \
-                -type f -iname '*.zip' -print0
-            )
-
-            if [ "${#ZIP_FILES[@]}" -eq 0 ]; then
-              echo "HATA: Proje klasörü veya ZIP dosyası bulunamadı."
-              exit 1
-            fi
-
-            for ZIP_FILE in "${ZIP_FILES[@]}"; do
-              echo "ZIP açılıyor: $ZIP_FILE"
-              EXTRACT_DIR="$(mktemp -d "$RUNNER_TEMP/game-project-XXXXXX")"
-              unzip -oq "$ZIP_FILE" -d "$EXTRACT_DIR"
-
-              while IFS= read -r -d '' file; do
-                dir="$(dirname "$file")"
-                if [ -d "$dir/www" ]; then
-                  PROJECT_DIR="$dir"
-                  break
-                fi
-              done < <(find "$EXTRACT_DIR" -type f -name package.json -print0)
-
-              if [ -n "$PROJECT_DIR" ]; then
-                break
-              fi
-            done
-          fi
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "HATA: ZIP dosyalarında package.json ve www klasörü birlikte bulunamadı."
-            exit 1
-          fi
-
-          echo "Kullanılan proje klasörü: $PROJECT_DIR"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Node.js kur
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: pnpm
 
       - name: Java 17 kur
         uses: actions/setup-java@v4
@@ -84,59 +26,136 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Bağımlılıkları yükle
-        run: |
-          cd "$PROJECT_DIR"
-          npm install
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
 
-      - name: Android projesini hazırla
+      - name: Android SDK paketlerini kur
         run: |
-          cd "$PROJECT_DIR"
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
+          yes | sdkmanager --licenses || true
+
+      - name: Proje klasörünü veya ZIP dosyasını hazırla
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p "$GITHUB_WORKSPACE/project"
+
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE" \
+            -type f \
+            -name "*.zip" \
+            -not -path "*/node_modules/*" \
+            | head -n 1 || true)
+
+          if [ -n "$ZIP_FILE" ]; then
+            echo "ZIP açılıyor: $ZIP_FILE"
+            unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
+          else
+            echo "ZIP bulunamadı, mevcut repository kullanılacak."
+            cp -R "$GITHUB_WORKSPACE/." "$GITHUB_WORKSPACE/project/"
+          fi
+
+          PACKAGE_JSON=$(find "$GITHUB_WORKSPACE/project" \
+            -type f \
+            -name "package.json" \
+            -not -path "*/node_modules/*" \
+            | head -n 1)
+
+          if [ -z "$PACKAGE_JSON" ]; then
+            echo "HATA: package.json bulunamadı."
+            exit 1
+          fi
+
+          PROJECT_ROOT=$(dirname "$PACKAGE_JSON")
+
+          echo "Proje kökü: $PROJECT_ROOT"
+          echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
+
+          test -f "$PROJECT_ROOT/package.json"
+
+      - name: pnpm etkinleştir
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.18.0 --activate
+          pnpm --version
+
+      - name: Web projesi bağımlılıklarını yükle
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install
+          fi
+
+      - name: Web oyununu build et
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: |
+          pnpm typecheck
+          pnpm build
+
+          if [ ! -d "dist" ]; then
+            echo "HATA: dist klasörü oluşturulamadı."
+            exit 1
+          fi
+
+      - name: Capacitor paketlerini kur
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: |
+          pnpm add @capacitor/core @capacitor/android
+          pnpm add -D @capacitor/cli
+
+      - name: Capacitor Android projesini hazırla
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: |
+          if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
+            npx cap init "Şehir Sürüşü Doğan" "com.sehirsurus.dogan" \
+              --web-dir dist \
+              --npm-client pnpm
+          fi
+
           if [ ! -d android ]; then
             npx cap add android
           fi
+
+          npx cap copy android
           npx cap sync android
 
       - name: Yatay ekran ve tam ekran ayarla
+        working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
-          cd "$PROJECT_DIR"
-          python3 - <<'PY'
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+
+          if [ -f "$MANIFEST" ]; then
+            python3 - <<'PY'
           from pathlib import Path
-          import re
 
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          if manifest.exists():
-              content = manifest.read_text()
-              activity = re.search(r"<activity\b[^>]*android:name=\"\.MainActivity\"[^>]*>", content)
-              if activity and "android:screenOrientation" not in activity.group(0):
-                  updated = activity.group(0)[:-1] + '\n            android:screenOrientation="landscape">'
-                  content = content[:activity.start()] + updated + content[activity.end():]
-                  manifest.write_text(content)
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          text = path.read_text()
 
-          styles = Path("android/app/src/main/res/values/styles.xml")
-          if styles.exists():
-              content = styles.read_text()
-              if "android:windowFullscreen" not in content:
-                  content = re.sub(
-                      r'(<style\b[^>]*name="AppTheme\.NoActionBar"[^>]*>)',
-                      r'\1\n        <item name="android:windowFullscreen">true</item>',
-                      content,
-                      count=1
-                  )
-                  styles.write_text(content)
+          if "android:screenOrientation=" not in text:
+              text = text.replace(
+                  '<activity',
+                  '<activity android:screenOrientation="landscape"',
+                  1
+              )
+
+          path.write_text(text)
           PY
+          fi
 
-      - name: APK oluştur
+      - name: Debug APK oluştur
+        working-directory: ${{ env.PROJECT_ROOT }}/android
         run: |
-          cd "$PROJECT_DIR"
-          chmod +x android/gradlew
-          cd android
+          chmod +x gradlew
           ./gradlew assembleDebug
 
       - name: APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: KaranlikBolumler-APK
-          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
+          name: sehir-surusu-dogan-apk
+          path: ${{ env.PROJECT_ROOT }}/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

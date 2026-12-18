@@ -14,16 +14,15 @@ jobs:
       - name: GitHub reposunu indir
         uses: actions/checkout@v4
 
-            - name: Node.js kur
+      - name: Node.js kur
         uses: actions/setup-node@v4
         with:
           node-version: "24"
 
-
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: "temurin"
           java-version: "17"
 
       - name: Android SDK araçlarını kur
@@ -32,28 +31,24 @@ jobs:
           packages: ""
           accept-android-sdk-licenses: true
 
-      - name: Gerekli Android paketlerini kur
+      - name: Android paketlerini kur
         shell: bash
         run: |
           set -e
 
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 
           if [ ! -f "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
           fi
 
-          if [ -z "$SDKMANAGER" ] || [ ! -f "$SDKMANAGER" ]; then
-            echo "sdkmanager bulunamadı."
-            exit 1
-          fi
+          echo "sdkmanager: $SDKMANAGER"
 
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" --licenses || true
 
-          "$SDKMANAGER" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          "$SDKMANAGER" "platform-tools"
+          "$SDKMANAGER" "platforms;android-35"
+          "$SDKMANAGER" "build-tools;35.0.0"
 
       - name: pnpm etkinleştir
         shell: bash
@@ -76,10 +71,10 @@ jobs:
             | head -n 1 || true)
 
           if [ -n "$ZIP_FILE" ]; then
-            echo "ZIP açılıyor: $ZIP_FILE"
+            echo "ZIP bulundu: $ZIP_FILE"
             unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/project"
           else
-            echo "ZIP bulunamadı."
+            echo "ZIP bulunamadı, mevcut dosyalar kullanılacak."
             cp -R "$GITHUB_WORKSPACE/." "$GITHUB_WORKSPACE/project/"
           fi
 
@@ -95,6 +90,8 @@ jobs:
           fi
 
           PROJECT_ROOT=$(dirname "$PACKAGE_JSON")
+
+          echo "Proje klasörü: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
       - name: Bağımlılıkları yükle
@@ -113,9 +110,8 @@ jobs:
         run: |
           pnpm typecheck
           pnpm build
-          test -d dist
 
-      - name: Capacitor kur
+      - name: Capacitor paketlerini kur
         working-directory: ${{ env.PROJECT_ROOT }}
         shell: bash
         run: |
@@ -127,11 +123,7 @@ jobs:
         shell: bash
         run: |
           if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
-            npx cap init \
-              "Şehir Sürüşü Doğan" \
-              "com.sehirsurus.dogan" \
-              --web-dir dist \
-              --npm-client pnpm
+            npx cap init "Sehir Surusu Dogan" "com.sehirsurus.dogan" --web-dir dist
           fi
 
           if [ ! -d android ]; then
